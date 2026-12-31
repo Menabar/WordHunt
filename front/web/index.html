@@ -8,6 +8,10 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
+      --accent: #a0d8ff;
+      --path: #1e3060;
+      --start: #2a5cad;
+      --line: #4a7cf7;
       font-family: 'Segoe UI', system-ui, sans-serif;
       background: #1a1a2e;
       color: #e0e0e0;
@@ -27,10 +31,37 @@
     }
 
     .subtitle {
-      color: #888;
+      color: #aaa;
       font-size: 0.85rem;
-      margin-bottom: 28px;
     }
+
+    /* ── Settings and board stats ────────────────────────── */
+    body[data-scheme="mint"] {
+      --accent: #a2f5da;
+      --path: #134339;
+      --start: #126550;
+      --line: #41cea7;
+    }
+
+    .tools { display: flex; gap: 8px; margin: 16px 0 24px; }
+    dialog {
+      margin: auto;
+      padding: 22px;
+      width: min(320px, 92vw);
+      color: inherit;
+      background: #1a1a2e;
+      border: 1px solid #444;
+      border-radius: 8px;
+      color-scheme: dark;
+    }
+    dialog::backdrop { background: #0009; }
+    dialog h2 { font-size: 1.1rem; margin-bottom: 16px; }
+    dialog label { display: flex; gap: 10px; align-items: center; margin: 12px 0; }
+    dialog select { padding: 4px 8px; font: inherit; }
+    dialog dt { color: #bbb; font-size: 0.85rem; }
+    dialog dd { margin: 2px 0 12px; color: var(--accent); overflow-wrap: anywhere; }
+    dialog form { margin-top: 20px; text-align: right; }
+    body.hide-steps .path-num { display: none; }
 
     /* ── Input phase ───────────────────────────────────── */
     #input-phase { display: flex; flex-direction: column; align-items: center; gap: 20px; }
@@ -64,8 +95,8 @@
       transition: background 0.1s;
     }
 
-    .letter-grid input:focus { background: #1e2040; border-color: #6c8ef0; }
-    .letter-grid input.filled { color: #a0d8ff; }
+    .letter-grid input:focus { background: var(--path); border-color: var(--accent); }
+    .letter-grid input.filled { color: var(--accent); }
 
     .btn {
       padding: 10px 32px;
@@ -92,7 +123,8 @@
       font-size: 0.9rem;
       padding: 8px 20px;
     }
-    .btn-secondary:hover { background: #33334a; color: #ddd; }
+    .btn-secondary:not(:disabled):hover { background: #33334a; color: #ddd; }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ── Loading ───────────────────────────────────────── */
     #loading-phase {
@@ -122,7 +154,7 @@
       margin-bottom: 16px;
     }
 
-    .results-header h2 { font-size: 1rem; color: #888; font-weight: 400; }
+    .results-header h2 { font-size: 1rem; color: #bbb; font-weight: 400; }
 
     .results-layout {
       display: grid;
@@ -164,12 +196,12 @@
     }
 
     .board-cell.in-path {
-      background: #1e3060;
+      background: var(--path);
       color: #fff;
     }
 
     .board-cell.path-start {
-      background: #2a5cad;
+      background: var(--start);
       color: #fff;
     }
 
@@ -178,7 +210,7 @@
       top: 3px; right: 5px;
       font-size: 0.55rem;
       font-weight: 700;
-      color: #88aaee;
+      color: var(--accent);
       line-height: 1;
     }
 
@@ -191,7 +223,7 @@
     }
 
     .path-line {
-      stroke: #4a7cf7;
+      stroke: var(--line);
       stroke-width: 3;
       stroke-linecap: round;
       stroke-linejoin: round;
@@ -211,7 +243,7 @@
 
     .word-group-header {
       font-size: 0.75rem;
-      color: #555;
+      color: #aaa;
       letter-spacing: 0.08em;
       padding: 10px 0 4px;
       border-bottom: 1px solid #222;
@@ -230,7 +262,7 @@
     }
 
     .word-item:hover { background: #1e2040; color: #fff; }
-    .word-item.selected { background: #1e3060; color: #a0d8ff; }
+    .word-item.selected { background: var(--path); color: var(--accent); }
 
     .word-count {
       display: inline-block;
@@ -243,6 +275,32 @@
 <body>
   <h1>🎮 Word Hunt Solver</h1>
   <p class="subtitle">Enter your 4×4 board, then click Solve</p>
+  <div class="tools">
+    <button class="btn btn-secondary" id="settings-btn" aria-haspopup="dialog">Settings</button>
+    <button class="btn btn-secondary" id="stats-btn" aria-haspopup="dialog" disabled>Board stats</button>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <label>Board colors
+      <select id="scheme">
+        <option value="blue">Blue</option>
+        <option value="mint">Mint</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="steps" checked> Show step numbers</label>
+    <form method="dialog"><button class="btn btn-secondary">Done</button></form>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stats-title">
+    <h2 id="stats-title">Board stats</h2>
+    <dl>
+      <dt>Unique words</dt><dd id="unique-count"></dd>
+      <dt>Paths</dt><dd id="path-count"></dd>
+      <dt id="longest-label">Longest word</dt><dd id="longest"></dd>
+    </dl>
+    <form method="dialog"><button class="btn btn-secondary">Close</button></form>
+  </dialog>
 
   <!-- Input phase -->
   <div id="input-phase">
@@ -276,6 +334,35 @@
   </div>
 
   <script>
+    // ── Settings ──────────────────────────────────────────────
+    const settings = document.getElementById('settings');
+    const scheme = document.getElementById('scheme');
+    const steps = document.getElementById('steps');
+    const statsBtn = document.getElementById('stats-btn');
+    const subtitle = document.querySelector('.subtitle');
+    const inputHint = subtitle.textContent;
+    document.getElementById('settings-btn').addEventListener('click', () => settings.showModal());
+    statsBtn.addEventListener('click', () => document.getElementById('stats').showModal());
+
+    function applySettings() {
+      document.body.dataset.scheme = scheme.value;
+      document.body.classList.toggle('hide-steps', !steps.checked);
+    }
+
+    try {
+      if (localStorage.getItem('wordhunt.scheme') === 'mint') scheme.value = 'mint';
+      steps.checked = localStorage.getItem('wordhunt.steps') !== 'false';
+    } catch { /* Storage may be disabled. */ }
+    applySettings();
+
+    settings.addEventListener('change', () => {
+      applySettings();
+      try {
+        localStorage.setItem('wordhunt.scheme', scheme.value);
+        localStorage.setItem('wordhunt.steps', steps.checked);
+      } catch { /* Keep the changes for this session. */ }
+    });
+
     // ── Grid input ────────────────────────────────────────────
     const grid = document.getElementById('letter-grid');
     const solveBtn = document.getElementById('solve-btn');
@@ -283,6 +370,7 @@
 
     for (let i = 0; i < 16; i++) {
       const inp = document.createElement('input');
+      inp.setAttribute('aria-label', `Row ${Math.floor(i / 4) + 1}, column ${i % 4 + 1}`);
       inp.maxLength = 1;
       inp.dataset.idx = i;
 
@@ -331,9 +419,10 @@
     }
 
     document.addEventListener('keydown', e => {
+      if (e.target !== document.body && !inputs.includes(e.target)) return;
+      if (document.getElementById('input-phase').style.display === 'none') return;
       if (e.key === 'Enter' && !solveBtn.disabled) { solveBtn.click(); return; }
       if (inputs.includes(document.activeElement)) return;
-      if (document.getElementById('input-phase').style.display === 'none') return;
       if (!/^[a-zA-Z]$/.test(e.key)) return;
       e.preventDefault();
       inputs[0].value = e.key.toUpperCase();
@@ -400,8 +489,21 @@
     // ── Results ───────────────────────────────────────────────
     function showResults(letters, solutions) {
       document.getElementById('results-phase').style.display = 'block';
+
+      // Solutions are sorted longest first, with one entry per path.
+      const words = [...new Set(solutions.map(sol => sol.word))];
+      const maxLength = words[0]?.length;
+      const longest = words.filter(word => word.length === maxLength);
+      subtitle.textContent = words.length ? 'Select a word to trace its path' : 'Try another 4×4 board';
       document.getElementById('results-title').textContent =
-        `${solutions.length} words found`;
+        `${words.length} ${words.length === 1 ? 'word' : 'words'} found`;
+      document.getElementById('unique-count').textContent = words.length;
+      document.getElementById('path-count').textContent = solutions.length;
+      document.getElementById('longest-label').textContent =
+        longest.length > 1 ? 'Longest words' : 'Longest word';
+      document.getElementById('longest').textContent = longest.length
+        ? `${longest.join(', ')} (${maxLength} letters)` : 'None';
+      statsBtn.disabled = false;
 
       // Build board display
       const boardDisplay = document.getElementById('board-display');
@@ -441,6 +543,8 @@
       if (solutions.length > 0) {
         const firstItem = wordList.querySelector('.word-item');
         if (firstItem) selectWord(0, solutions, firstItem);
+      } else {
+        drawPath([]);
       }
     }
 
@@ -501,6 +605,8 @@
 
     // ── Solve again ───────────────────────────────────────────
     document.getElementById('again-btn').addEventListener('click', () => {
+      statsBtn.disabled = true;
+      subtitle.textContent = inputHint;
       document.getElementById('results-phase').style.display = 'none';
       inputs.forEach(inp => { inp.value = ''; inp.classList.remove('filled'); });
       document.getElementById('input-phase').style.display = 'flex';
