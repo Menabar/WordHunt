@@ -32,7 +32,7 @@ Given:
 └───┴───┴───┴───┘
 ```
 
-the solver returns 249 words, each with the route that spells it:
+the solver returns 249 paths spelling 177 distinct words:
 
 ```
 TOADFISH  [(2,0) (1,1) (1,0) (0,1) (0,2) (1,2) (2,2) (3,2)]
@@ -67,6 +67,11 @@ implementations are still built and tested, and produce identical results.
 ### Browser
 `make run-web`, then open `localhost:8000`. Selecting a word traces its route
 across the board as a numbered line. Requires Emscripten.
+
+**Settings** changes the board colors and toggles step numbers. The browser
+remembers these choices when local storage is available. After solving, open
+**Board stats** to see distinct words, total paths and all words tied for
+longest on this board. The list keeps every path so you can compare routes.
 
 ### Terminal
 `make run`. Enter the 16 letters in row-major order.
